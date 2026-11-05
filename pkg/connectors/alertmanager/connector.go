@@ -77,7 +77,7 @@ func (c *Connector) Collect(ctx context.Context) ([]connectors.Alert, error) {
 			continue
 		} else if len(sourceAlert.Status.SilencedBy) > 0 {
 			continue
-		} else if severity == severityNone {
+		} else if severity == severityNone || severity == severityInfo {
 			continue
 		}
 
@@ -138,6 +138,8 @@ func stateFromSourceAlert(ctx context.Context, sourceAlert alert, severity strin
 		state = connectors.Unknown
 	} else if sourceAlert.Status.State == stateActive && severity == "" {
 		state = connectors.Warning
+	} else if sourceAlert.Status.State == stateActive && severity == severityInfo {
+		state = connectors.OK
 	} else if sourceAlert.Status.State == stateActive && severity == severityWarning {
 		state = connectors.Warning
 	} else if sourceAlert.Status.State == stateActive && severity == severityCritical {

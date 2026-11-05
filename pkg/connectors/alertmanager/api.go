@@ -26,6 +26,7 @@ const (
 )
 
 const (
+	severityInfo     = "info"
 	severityWarning  = "warning"
 	severityError    = "error"
 	severityCritical = "critical"
