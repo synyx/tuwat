@@ -1,3 +1,13 @@
+{{define "alertWhen"}}
+    {{if .IsZero}}
+        {{niceDuration .}}
+    {{else}}
+        <span class="local-time-popover" title="{{niceDateTime .}}">
+            <time datetime="{{niceDateTime .}}">{{niceDuration .}}</time>
+        </span>
+    {{end}}
+{{end}}
+
 {{define "content"}}
 {{- /*gotype: github.com/synyx/tuwat/pkg/web.webContent*/ -}}
 <h3>
@@ -34,9 +44,7 @@
                 </details>
             </td>
             <td align="right">
-                <span class="local-time-popover" title="{{niceDateTime .When}}">
-                    <time datetime="{{niceDateTime .When}}">{{niceDuration .When}}</time>
-                </span>
+                {{template "alertWhen" .When}}
             </td>
         </tr>
     {{end}}
@@ -64,9 +72,7 @@
                 </details>
             </td>
             <td align="right" {{if not $i}}class="first_of_group"{{end}}>
-                <span class="local-time-popover" title="{{niceDateTime $alert.When}}">
-                    <time datetime="{{niceDateTime $alert.When}}">{{niceDuration $alert.When}}</time>
-                </span>
+                {{template "alertWhen" $alert.When}}
             </td>
         </tr>
         {{end}}
@@ -108,9 +114,7 @@
                 </details>
             </td>
             <td align="right">
-                <span class="local-time-popover" title="{{niceDateTime .When}}">
-                    <time datetime="{{niceDateTime .When}}">{{niceDuration .When}}</time>
-                </span>
+                {{template "alertWhen" .When}}
             </td>
         </tr>
     {{end}}
