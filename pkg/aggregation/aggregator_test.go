@@ -62,6 +62,27 @@ func TestWhen(t *testing.T) {
 	}
 }
 
+func TestMissingStart(t *testing.T) {
+	a := aggregator(config.Excluding, false, config.Rule{
+		Description: "older than one day",
+		When:        config.ParseRuleMatcher("> 86400"),
+	})
+	now := a.clock.Now()
+	a.aggregate(t.Context(), a.dashboards["Home"], []result{{alerts: []connectors.Alert{
+		{Description: "missing"},
+		{Description: "recent", Start: now},
+		{Description: "old", Start: now.Add(-48 * time.Hour)},
+	}}})
+
+	got := a.current["Home"]
+	if len(got.Alerts) != 2 || got.Alerts[0].What != "recent" || got.Alerts[1].What != "missing" {
+		t.Fatalf("expected recent then undated alert, got %v", got.Alerts)
+	}
+	if _, ok := got.Alerts[1].Labels["When"]; ok {
+		t.Error("undated alert has a When label")
+	}
+}
+
 func TestWhat(t *testing.T) {
 	filter := config.Rule{
 		Description: "Non-Escalated",
