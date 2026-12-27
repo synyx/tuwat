@@ -20,8 +20,10 @@ type Connector struct {
 }
 
 type Config struct {
-	Tag          string
-	AssignedToId string
+	Tag                   string
+	AssignedToId          string
+	WarningDaysBeforeDue  uint16
+	CriticalDaysBeforeDue *uint16
 	common.HTTPConfig
 }
 
@@ -39,19 +41,36 @@ func (c *Connector) Tag() string {
 }
 
 func (c *Connector) Collect(ctx context.Context) ([]connectors.Alert, error) {
-	issues, err := c.collectIssues(ctx)
+	return c.collect(ctx, time.Now())
+}
+
+func (c *Connector) collect(ctx context.Context, now time.Time) ([]connectors.Alert, error) {
+	// Compare local calendar dates in the same zone as Redmine's date-only values.
+	year, month, day := now.Date()
+	today := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+	criticalDays := -1 // By default, only overdue tickets are critical.
+	if c.config.CriticalDaysBeforeDue != nil {
+		criticalDays = int(*c.config.CriticalDaysBeforeDue)
+	}
+	critical := today.AddDate(0, 0, criticalDays)
+	through := today.AddDate(0, 0, max(int(c.config.WarningDaysBeforeDue), criticalDays))
+
+	issues, err := c.collectIssues(ctx, through)
 	if err != nil {
 		return nil, err
 	}
 
 	var alerts []connectors.Alert
 	for _, issue := range issues {
-		due, err := time.Parse("2006-01-02", issue.DueDate)
-		if err != nil {
+		due, err := time.Parse(time.DateOnly, issue.DueDate)
+		if err != nil || due.After(through) {
 			continue
 		}
 
-		state := fromSourceIssue(issue)
+		state := connectors.Warning
+		if !due.After(critical) {
+			state = connectors.Critical
+		}
 
 		alert := connectors.Alert{
 			Labels: map[string]string{
@@ -87,7 +106,7 @@ func (c *Connector) String() string {
 	return fmt.Sprintf("Redmine (%s)", c.config.URL)
 }
 
-func (c *Connector) collectIssues(ctx context.Context) ([]issue, error) {
+func (c *Connector) collectIssues(ctx context.Context, through time.Time) ([]issue, error) {
 	slog.DebugContext(ctx, "getting issues", slog.String("url", c.config.HTTPConfig.URL+"/issues.json"))
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.config.HTTPConfig.URL+"/issues.json", nil)
@@ -103,7 +122,7 @@ func (c *Connector) collectIssues(ctx context.Context) ([]issue, error) {
 	q.Set("offset", "0")
 	q.Set("assigned_to_id", c.config.AssignedToId)
 	q.Set("status_id", "open")
-	q.Set("due_date", "<="+time.Now().Format("2006-01-02"))
+	q.Set("due_date", "<="+through.Format(time.DateOnly))
 	req.URL.RawQuery = q.Encode()
 
 	res, err := c.client.Do(req)
@@ -121,12 +140,4 @@ func (c *Connector) collectIssues(ctx context.Context) ([]issue, error) {
 	}
 
 	return response.Issues, nil
-}
-
-func fromSourceIssue(issue issue) connectors.State {
-	state := connectors.Critical
-	if issue.DueDate == time.Now().Format("2006-01-02") {
-		state = connectors.Warning
-	}
-	return state
 }

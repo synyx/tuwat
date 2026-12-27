@@ -66,6 +66,11 @@ Tag = 'demo'
 #Tag = "tkt"
 #URL = "https://redmine.example.com"
 #BearerToken = "example3f5bb1632f40bde25d315d53bdec83e"
+## Calendar days before the due date, inclusive. By default, tickets are
+## warning on the due date and critical only once overdue.
+## Set either or both thresholds. Critical takes precedence on overlap.
+#WarningDaysBeforeDue = 3
+#CriticalDaysBeforeDue = 1 # Use 0 for critical on the due date.
 #
 #[[graylog]]
 #Tag = 'graylog'

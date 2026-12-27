@@ -24,7 +24,7 @@ Connectors for
 * [Icinga 2]
 * [Nagios API]
 * [Patchman]
-* Past due [Redmine] tickets
+* Upcoming and overdue [Redmine] tickets
 * Static example showing alert types
 * [wiz.io] Issues
 
