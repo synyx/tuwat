@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/synyx/tuwat/pkg/connectors"
 	"github.com/synyx/tuwat/pkg/connectors/common"
@@ -40,6 +41,36 @@ func TestIcinga2Connector(t *testing.T) {
 	}
 	if !runbookFound {
 		t.Error("Runbook should have been found")
+	}
+}
+
+func TestServiceLastStateChange(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		field string
+		want  time.Time
+	}{
+		{"missing", "", time.Time{}},
+		{"null", `,"last_state_change":null`, time.Time{}},
+		{"zero", `,"last_state_change":0`, time.Time{}},
+		{"known", `,"last_state_change":1700000000.25`, time.Unix(1700000000, 250000000)},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			services := `{"results":[{"attrs":{"name":"test","enable_notifications":true,"state":3` + tt.field + `}}]}`
+			connector, server := testConnector(`{"results":[]}`, services)
+			defer server.Close()
+
+			alerts, err := connector.Collect(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(alerts) != 1 || alerts[0].State != connectors.Unknown {
+				t.Fatalf("expected one unknown service alert, got %v", alerts)
+			}
+			if !alerts[0].Start.Equal(tt.want) {
+				t.Errorf("start = %v, want %v", alerts[0].Start, tt.want)
+			}
+		})
 	}
 }
 

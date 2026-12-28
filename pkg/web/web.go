@@ -323,6 +323,9 @@ func (h *WebHandler) wsRenderer(s *websocket.Conn, patterns ...string) wsRenderF
 }
 
 func niceDuration(t time.Time) string {
+	if t.IsZero() {
+		return "unknown"
+	}
 	d := time.Now().Sub(t)
 	if d > 2*time.Hour*24 {
 		return fmt.Sprintf("%.0fd", d.Hours()/24)

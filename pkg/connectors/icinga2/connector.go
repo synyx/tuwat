@@ -114,7 +114,11 @@ func (c *Connector) Collect(ctx context.Context) ([]connectors.Alert, error) {
 		}
 		links = append(links, html.HTML("<a href=\""+c.config.DashboardURL+"/dashboard#!/monitoring/host/show?host="+service.HostName+"&service="+service.Name+"\" target=\"_blank\" alt=\"Home\">🏠</a>"))
 
-		sec, dec := math.Modf(service.LastStateChange)
+		var start time.Time
+		if service.LastStateChange != 0 {
+			sec, dec := math.Modf(service.LastStateChange)
+			start = time.Unix(int64(sec), int64(dec*1e9))
+		}
 		alert := connectors.Alert{
 			Labels: map[string]string{
 				"Hostname":   service.HostName,
@@ -124,7 +128,7 @@ func (c *Connector) Collect(ctx context.Context) ([]connectors.Alert, error) {
 				"hostgroups": strings.Join(hostgroups, ","),
 				"Type":       "Service",
 			},
-			Start:       time.Unix(int64(sec), int64(dec*(1e9))),
+			Start:       start,
 			State:       fromServiceState(service.State),
 			Description: service.DisplayName,
 			Details:     service.LastCheckResult.Output,

@@ -282,7 +282,9 @@ func (a *Aggregator) aggregate(ctx context.Context, dashboard *config.Dashboard,
 				}
 			}
 
-			labels["When"] = al.Start.Format(time.RFC3339)
+			if !al.Start.IsZero() {
+				labels["When"] = al.Start.Format(time.RFC3339)
+			}
 
 			where := labels["Hostname"]
 			buf := new(strings.Builder)
@@ -480,6 +482,9 @@ func (a *Aggregator) matchAlertWithReason(dashboard *config.Dashboard, alert Ale
 		}
 
 		if rule.When != nil {
+			if alert.When.IsZero() {
+				continue
+			}
 			// `when` is a duration, which is converted to seconds.  The rule simply matches against
 			// that.
 			seconds := strconv.FormatFloat(a.timeSince(alert.When).Seconds(), 'f', 0, 64)
