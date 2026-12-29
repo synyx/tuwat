@@ -37,7 +37,7 @@ func main() {
 	clk := clock.New()
 	aggregator := aggregation.NewAggregator(cfg, clk)
 	webHandler := web.NewWebHandler(cfg, aggregator)
-	alertmanagerApi := alertmanager.ApiV2(cfg, aggregator)
+	alertmanagerApi := alertmanager.ApiV2(aggregator)
 
 	acc := actuator.NewHealthAccumulator(clk)
 	acc.Register("aggregation", aggregation.NewAggregatorHealthCheck(aggregator))

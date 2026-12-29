@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/synyx/tuwat/pkg/aggregation"
-	"github.com/synyx/tuwat/pkg/config"
 	"github.com/synyx/tuwat/pkg/version"
 	"github.com/synyx/tuwat/pkg/web/common"
 )
@@ -18,14 +17,12 @@ type alertmanagerHandler struct {
 
 	aggregator *aggregation.Aggregator
 	started    time.Time
-	cfg        *config.Config
 }
 
-func ApiV2(cfg *config.Config, aggregator *aggregation.Aggregator) http.Handler {
+func ApiV2(aggregator *aggregation.Aggregator) http.Handler {
 	handler := &alertmanagerHandler{
 		aggregator: aggregator,
 		started:    time.Now(),
-		cfg:        cfg,
 	}
 	handler.routes = []common.Route{
 		common.NewRoute("GET", "/v2/status", handler.status),
@@ -94,7 +91,7 @@ func (h *alertmanagerHandler) alerts(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	for _, dashboard := range h.cfg.Dashboards {
+	for _, dashboard := range h.aggregator.Dashboards() {
 		aggregate := h.aggregator.Alerts(dashboard.Name)
 		for _, alert := range aggregate.Alerts {
 			if alert.Status == "green" {
