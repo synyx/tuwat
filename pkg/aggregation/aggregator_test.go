@@ -78,6 +78,33 @@ func TestWhat(t *testing.T) {
 	}
 }
 
+func TestReconfigureRemovesDashboard(t *testing.T) {
+	a := aggregator(config.Excluding, false)
+	home := a.Dashboards()["Home"]
+	if aggregation := aggregate(a, t); len(aggregation.Alerts) == 0 {
+		t.Fatal("expected alerts before reconfiguration", aggregation)
+	}
+
+	cfg, _ := config.NewConfiguration()
+	cfg.Dashboards = map[string]*config.Dashboard{
+		"Other": {Name: "Other", Mode: config.Excluding},
+	}
+	a.Reconfigure(cfg)
+
+	if _, ok := a.Dashboards()["Home"]; ok {
+		t.Error("removed dashboard still listed", a.Dashboards())
+	}
+	if aggregation := a.Alerts("Home"); len(aggregation.Alerts) != 0 {
+		t.Error("removed dashboard still has alerts", aggregation)
+	}
+
+	// A collection which was started before the reconfiguration finishes late
+	a.aggregate(context.Background(), home, []result{{tag: "late", alerts: []connectors.Alert{{Description: "late"}}}})
+	if aggregation := a.Alerts("Home"); len(aggregation.Alerts) != 0 {
+		t.Error("removed dashboard got alerts again", aggregation)
+	}
+}
+
 func aggregator(mode config.DashboardMode, groupAlerts bool, filters ...config.Rule) *Aggregator {
 	cfg, _ := config.NewConfiguration()
 	log.Initialize(cfg)

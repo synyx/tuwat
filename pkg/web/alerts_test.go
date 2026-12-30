@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/benbjohnson/clock"
@@ -37,4 +38,38 @@ func TestRendering(t *testing.T) {
 		Alerts:    alerts,
 	}
 	renderer(w, 200, webContent{Content: aggregate})
+}
+
+func TestDashboardListFollowsReconfiguration(t *testing.T) {
+	dashboards := func(names ...string) map[string]*config.Dashboard {
+		d := map[string]*config.Dashboard{"": {}}
+		for _, name := range names {
+			d[name] = &config.Dashboard{Name: name}
+		}
+		return d
+	}
+
+	cfg := &config.Config{Dashboards: dashboards("kept", "removed")}
+	agg := aggregation.NewAggregator(cfg, clock.NewMock())
+	wh := NewWebHandler(cfg, agg)
+
+	page := func() string {
+		w := httptest.NewRecorder()
+		wh.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+		return w.Body.String()
+	}
+
+	if body := page(); !strings.Contains(body, "/alerts/kept") || !strings.Contains(body, "/alerts/removed") {
+		t.Fatal("dashboards missing before reconfiguration", body)
+	}
+
+	agg.Reconfigure(&config.Config{Dashboards: dashboards("kept", "added")})
+
+	body := page()
+	if !strings.Contains(body, "/alerts/kept") || !strings.Contains(body, "/alerts/added") {
+		t.Error("configured dashboards missing", body)
+	}
+	if strings.Contains(body, "/alerts/removed") {
+		t.Error("removed dashboard still listed", body)
+	}
 }

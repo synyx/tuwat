@@ -196,7 +196,7 @@ outer:
 		}
 	}
 
-	for _, dashboard := range a.dashboards {
+	for _, dashboard := range a.Dashboards() {
 		a.aggregate(ctx, dashboard, results)
 	}
 }
@@ -331,17 +331,32 @@ func (a *Aggregator) aggregate(ctx context.Context, dashboard *config.Dashboard,
 		return blockedAlerts[i].When.After(blockedAlerts[j].When)
 	})
 
+	a.store(dashboard.Name, alerts, alertGroups, blockedAlerts)
+
+	a.notify(ctx)
+}
+
+// store will keep the results for the dashboard, unless the dashboard was
+// removed by a reconfiguration while the results were collected.
+func (a *Aggregator) store(dashboardName string, alerts []Alert, alertGroups []AlertGroup, blockedAlerts []BlockedAlert) {
+	a.cmu.RLock()
+	defer a.cmu.RUnlock()
+
 	a.amu.Lock()
+	defer a.amu.Unlock()
+
 	a.CheckTime = a.clock.Now()
-	a.current[dashboard.Name] = Aggregate{
+
+	if _, ok := a.dashboards[dashboardName]; !ok {
+		return
+	}
+
+	a.current[dashboardName] = Aggregate{
 		CheckTime:     a.CheckTime,
 		Alerts:        alerts,
 		GroupedAlerts: alertGroups,
 		Blocked:       blockedAlerts,
 	}
-	a.amu.Unlock()
-
-	a.notify(ctx)
 }
 
 func groupAlerts(alerts []Alert) []AlertGroup {
@@ -390,6 +405,15 @@ func (a *Aggregator) Alerts(dashboardName string) Aggregate {
 	}
 
 	return Aggregate{}
+}
+
+// Dashboards returns the currently configured dashboards, by name.
+// The returned map is replaced on reconfiguration and must not be modified.
+func (a *Aggregator) Dashboards() map[string]*config.Dashboard {
+	a.cmu.RLock()
+	defer a.cmu.RUnlock()
+
+	return a.dashboards
 }
 
 func (a *Aggregator) Register(handler string) <-chan bool {
@@ -445,6 +469,15 @@ func (a *Aggregator) Reconfigure(cfg *config.Config) {
 	a.connectors = cfg.Connectors
 	a.whereTempl = cfg.WhereTemplate
 	a.dashboards = cfg.Dashboards
+
+	// Forget the alerts of removed dashboards
+	a.amu.Lock()
+	defer a.amu.Unlock()
+
+	maps.DeleteFunc(a.current, func(name string, _ Aggregate) bool {
+		_, ok := cfg.Dashboards[name]
+		return !ok
+	})
 }
 
 // allow will match rules against the ruleset.

@@ -38,7 +38,6 @@ type WebHandler struct {
 	aggregator  *aggregation.Aggregator
 	environment string
 	style       string
-	dashboards  map[string]*config.Dashboard
 
 	templateCache map[string]*html.Template
 	cacheMutex    sync.RWMutex
@@ -63,7 +62,6 @@ func NewWebHandler(cfg *config.Config, aggregator *aggregation.Aggregator) *WebH
 		aggregator:  aggregator,
 		environment: cfg.Environment,
 		style:       cfg.Style,
-		dashboards:  cfg.Dashboards,
 	}
 
 	if dir, ok := os.LookupEnv("TUWAT_TEMPLATEDIR"); ok {
@@ -175,7 +173,7 @@ func (h *WebHandler) baseRenderer(req *http.Request, dashboardName string, templ
 		data.Version = version.Info.Version
 		data.Environment = h.environment
 		data.Style = h.style
-		data.Dashboards = h.dashboards
+		data.Dashboards = h.aggregator.Dashboards()
 		data.Dashboard = dashboardName
 
 		if err := tmpl.ExecuteTemplate(w, templateDefinition, data); err != nil {
