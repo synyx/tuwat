@@ -32,7 +32,12 @@ func TestConnector(t *testing.T) {
 	}
 
 	if alerts == nil || len(alerts) != 1 {
-		t.Error("There should be alerts")
+		t.Fatalf("expected one alert, got %d", len(alerts))
+	}
+	for label, want := range map[string]string{"SourceBranch": "test1", "TargetBranch": "master"} {
+		if got := alerts[0].Labels[label]; got != want {
+			t.Errorf("%s = %q, want %q", label, got, want)
+		}
 	}
 }
 
