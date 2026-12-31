@@ -465,49 +465,29 @@ func (a *Aggregator) allow(dashboard *config.Dashboard, alert Alert) string {
 	panic("unknown mode: " + dashboard.Mode.String())
 }
 
-// matchAlertWithReason will match anything which does match against any of the
-// configured rules.
+// matchAlertWithReason returns the description of the first non-empty rule
+// whose matchers all match the alert.
 func (a *Aggregator) matchAlertWithReason(dashboard *config.Dashboard, alert Alert) string {
+rules:
 	for _, rule := range dashboard.Filter {
-		matchers := make(map[string]config.RuleMatcher)
-
-		// if it's a rule working on top level concepts:
-		if rule.What != nil {
-			// `what` contains a description what is being alerted and should be a
-			// human understandable description.  The rule simply matches against
-			// that.
-			matchers[alert.What] = rule.What
+		if rule.What == nil && rule.When == nil && len(rule.Labels) == 0 {
+			continue
 		}
-
+		if rule.What != nil && !rule.What.MatchString(alert.What) {
+			continue
+		}
 		if rule.When != nil {
-			// `when` is a duration, which is converted to seconds.  The rule simply matches against
-			// that.
 			seconds := strconv.FormatFloat(a.timeSince(alert.When).Seconds(), 'f', 0, 64)
-			matchers[seconds] = rule.When
-		}
-
-		// Test if any of the labels are applicable to the given alert
-		for l, r := range rule.Labels {
-			if x, ok := alert.Labels[l]; !ok {
-				// if the label does not exist on the alert, it cannot match
-				// thus it does not match.
-				matchers[x] = config.FalseMatcher()
-			} else {
-				matchers[x] = r
+			if !rule.When.MatchString(seconds) {
+				continue
 			}
 		}
-
-		// If all the applicable matchers return a match, this rule matches,
-		// meaning the rules are combined via `AND`.
-		matchCount := 0
-		for alertValue, matcher := range matchers {
-			if matcher.MatchString(alertValue) {
-				matchCount++
+		for label, matcher := range rule.Labels {
+			if value, ok := alert.Labels[label]; !ok || !matcher.MatchString(value) {
+				continue rules
 			}
 		}
-		if matchCount > 0 && matchCount == len(matchers) {
-			return rule.Description
-		}
+		return rule.Description
 	}
 
 	return ""

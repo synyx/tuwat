@@ -78,6 +78,30 @@ func TestWhat(t *testing.T) {
 	}
 }
 
+func TestMatchAlertWithEqualValues(t *testing.T) {
+	a := &Aggregator{clock: clock.NewMock()}
+	alert := Alert{
+		What:   "60",
+		When:   a.clock.Now().Add(-time.Minute),
+		Labels: map[string]string{"A": "60", "B": "60"},
+	}
+	equal := config.ParseRuleMatcher("= 60")
+	greater := config.ParseRuleMatcher("> 60")
+	dashboard := &config.Dashboard{Filter: []config.Rule{
+		{Description: "no matchers"},
+		{Description: "wrong what", What: greater, When: equal},
+		{Description: "wrong age", When: greater, Labels: map[string]config.RuleMatcher{"A": equal}},
+		{Description: "wrong label", Labels: map[string]config.RuleMatcher{"A": greater, "B": equal}},
+		{Description: "missing label", Labels: map[string]config.RuleMatcher{"C": config.ParseRuleMatcher(".*")}},
+		{Description: "all match", What: equal, When: equal, Labels: map[string]config.RuleMatcher{"A": equal, "B": equal}},
+		{Description: "later match", What: equal},
+	}}
+
+	if got := a.matchAlertWithReason(dashboard, alert); got != "all match" {
+		t.Errorf("got matching rule %q, want %q", got, "all match")
+	}
+}
+
 func aggregator(mode config.DashboardMode, groupAlerts bool, filters ...config.Rule) *Aggregator {
 	cfg, _ := config.NewConfiguration()
 	log.Initialize(cfg)
